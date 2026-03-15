@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小尤 · 面试备考</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F7F4EF;
+    --surface: #FFFFFF;
+    --surface2: #F0EDE6;
+    --ink: #1A1714;
+    --ink2: #6B6560;
+    --ink3: #A8A39D;
+    --accent: #D4521A;
+    --accent2: #E8A87C;
+    --accent-bg: #FDF0E8;
+    --green: #2D7A4F;
+    --green-bg: #EAF4EE;
+    --border: #E5E0D8;
+    --shadow: 0 2px 16px rgba(26,23,20,0.07);
+    --shadow-lg: 0 8px 40px rgba(26,23,20,0.12);
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; overflow-x: hidden; }
+
+  /* SYNC BADGE */
+  .sync-badge {
+    position: fixed; top: 16px; right: 16px; z-index: 200;
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 100px;
+    font-size: 11px; font-weight: 600;
+    transition: all 0.3s;
+  }
+  .sync-badge.synced { background: var(--green-bg); color: var(--green); border: 1px solid rgba(45,122,79,0.2); }
+  .sync-badge.syncing { background: #FFF8E1; color: #F57F17; border: 1px solid rgba(245,127,23,0.2); }
+  .sync-badge.offline { background: #FFEBEE; color: #C62828; border: 1px solid rgba(198,40,40,0.15); }
+  .sync-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .sync-dot.pulse { animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* LOADING SCREEN */
+  .loading-screen {
+    position: fixed; inset: 0; background: var(--ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 999; transition: opacity 0.4s;
+  }
+  .loading-screen.hide { opacity: 0; pointer-events: none; }
+  .loading-logo { font-family: 'Noto Serif SC', serif; font-size: 28px; color: white; margin-bottom: 8px; }
+  .loading-sub { font-size: 13px; color: rgba(255,255,255,0.4); margin-bottom: 32px; }
+  .loading-spinner {
+    width: 32px; height: 32px; border-radius: 50%;
+    border: 3px solid rgba(255,255,255,0.1);
+    border-top-color: var(--accent2);
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* LAYOUT */
+  .app { display: flex; min-height: 100vh; }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 260px; background: var(--ink); color: white;
+    display: flex; flex-direction: column; padding: 32px 20px;
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 100;
+    transform: translateX(0); transition: transform 0.3s;
+  }
+  .sidebar.hidden { transform: translateX(-100%); }
+  .sidebar-logo { font-family: 'Noto Serif SC', serif; font-size: 18px; font-weight: 700; color: white; margin-bottom: 6px; letter-spacing: 0.02em; }
+  .sidebar-sub { font-size: 11px; color: rgba(255,255,255,0.4); margin-bottom: 36px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .sidebar-section-title { font-size: 10px; color: rgba(255,255,255,0.3); text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 10px; margin-top: 24px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); cursor: pointer; color: rgba(255,255,255,0.6); font-size: 14px; font-weight: 400; transition: all 0.2s; margin-bottom: 2px; user-select: none; }
+  .nav-item:hover { background: rgba(255,255,255,0.08); color: white; }
+  .nav-item.active { background: var(--accent); color: white; font-weight: 500; }
+  .nav-item .icon { font-size: 16px; width: 20px; text-align: center; }
+  .streak-box { margin-top: auto; background: rgba(255,255,255,0.06); border-radius: var(--radius-sm); padding: 16px; text-align: center; }
+  .streak-fire { font-size: 28px; margin-bottom: 4px; }
+  .streak-num { font-family: 'Noto Serif SC', serif; font-size: 28px; font-weight: 700; color: var(--accent2); line-height: 1; }
+  .streak-label { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 4px; }
+
+  /* MOBILE MENU BTN */
+  .menu-btn {
+    display: none; position: fixed; top: 16px; left: 16px; z-index: 300;
+    width: 40px; height: 40px; border-radius: 10px; background: var(--ink);
+    border: none; cursor: pointer; align-items: center; justify-content: center;
+    font-size: 18px; color: white;
+  }
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 99; }
+
+  /* MAIN */
+  .main { margin-left: 260px; flex: 1; padding: 40px 48px; max-width: calc(100vw - 260px); }
+
+  /* VIEWS */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* DASHBOARD */
+  .page-title { font-family: 'Noto Serif SC', serif; font-size: 28px; font-weight: 700; margin-bottom: 6px; }
+  .page-sub { font-size: 14px; color: var(--ink2); margin-bottom: 32px; }
+  .stats-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-bottom: 32px; }
+  .stat-card { background: var(--surface); border-radius: var(--radius); padding: 20px 22px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+  .stat-label { font-size: 12px; color: var(--ink3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .stat-val { font-family: 'Noto Serif SC', serif; font-size: 32px; font-weight: 700; line-height: 1; }
+  .stat-val.accent { color: var(--accent); }
+  .stat-val.green { color: var(--green); }
+  .stat-sub { font-size: 12px; color: var(--ink3); margin-top: 4px; }
+  .two-col { display: grid; grid-template-columns: 1.6fr 1fr; gap: 24px; }
+  .card { background: var(--surface); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+  .card-title { font-family: 'Noto Serif SC', serif; font-size: 16px; font-weight: 600; margin-bottom: 18px; display: flex; align-items: center; gap: 8px; }
+
+  /* TODAY BANNER */
+  .today-banner { background: linear-gradient(135deg, var(--ink) 0%, #3A2E25 100%); border-radius: var(--radius); padding: 28px 32px; color: white; display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; position: relative; overflow: hidden; }
+  .today-banner::before { content:''; position:absolute; top:-40px; right:-40px; width:200px; height:200px; border-radius:50%; background:rgba(212,82,26,0.15); }
+  .today-banner-left h2 { font-family:'Noto Serif SC',serif; font-size:22px; font-weight:700; margin-bottom:6px; }
+  .today-banner-left p { font-size:13px; color:rgba(255,255,255,0.6); }
+  .banner-btns { margin-top: 16px; display: flex; gap: 10px; }
+  .today-banner-right { text-align:right; }
+  .banner-count { font-family:'Noto Serif SC',serif; font-size:42px; font-weight:700; color:var(--accent2); line-height:1; }
+  .banner-count-label { font-size:12px; color:rgba(255,255,255,0.5); }
+
+  /* BUTTONS */
+  .btn { display:inline-flex; align-items:center; gap:8px; padding:12px 24px; border-radius:100px; font-size:14px; font-weight:600; cursor:pointer; border:none; transition:all 0.2s; font-family:'DM Sans',sans-serif; }
+  .btn-primary { background:var(--accent); color:white; }
+  .btn-primary:hover { background:#B8441A; transform:translateY(-1px); box-shadow:0 4px 16px rgba(212,82,26,0.3); }
+  .btn-ghost { background:rgba(255,255,255,0.1); color:white; border:1px solid rgba(255,255,255,0.2); }
+  .btn-ghost:hover { background:rgba(255,255,255,0.18); }
+  .btn-outline { background:transparent; color:var(--ink); border:1.5px solid var(--border); }
+  .btn-outline:hover { border-color:var(--accent); color:var(--accent); }
+
+  /* SCHEDULE */
+  .schedule-table { width:100%; border-collapse:collapse; }
+  .schedule-table th { font-size:11px; color:var(--ink3); text-transform:uppercase; letter-spacing:0.08em; padding:0 0 10px 0; text-align:left; border-bottom:1px solid var(--border); }
+  .schedule-table td { padding:12px 0; font-size:13px; border-bottom:1px solid var(--border); vertical-align:top; }
+  .schedule-table tr:last-child td { border-bottom:none; }
+  .day-tag { display:inline-block; font-size:11px; font-weight:600; padding:3px 8px; border-radius:6px; background:var(--surface2); color:var(--ink2); }
+  .day-tag.today { background:var(--accent); color:white; }
+  .topic-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+  .chip { font-size:11px; padding:3px 8px; border-radius:20px; background:var(--accent-bg); color:var(--accent); border:1px solid rgba(212,82,26,0.2); }
+
+  /* CHECKIN */
+  .checkin-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+  .checkin-dot { aspect-ratio:1; border-radius:6px; background:var(--surface2); display:flex; align-items:center; justify-content:center; font-size:9px; color:var(--ink3); font-weight:500; cursor:pointer; transition:all 0.2s; border:1.5px solid transparent; }
+  .checkin-dot.done { background:var(--green); color:white; border-color:var(--green); }
+  .checkin-dot.today-dot { border-color:var(--accent); color:var(--accent); font-weight:700; }
+  .checkin-dot.done.today-dot { background:var(--accent); border-color:var(--accent); color:white; }
+
+  /* STUDY VIEW */
+  .study-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:32px; }
+  .study-progress-bar { height:4px; background:var(--surface2); border-radius:2px; flex:1; margin:0 20px; overflow:hidden; }
+  .study-progress-fill { height:100%; background:var(--accent); border-radius:2px; transition:width 0.4s ease; }
+  .study-counter { font-size:13px; color:var(--ink2); font-weight:500; white-space:nowrap; }
+  .flashcard-wrap { perspective:1200px; margin:0 auto 32px; max-width:680px; }
+  .flashcard { position:relative; width:100%; min-height:360px; transform-style:preserve-3d; transition:transform 0.5s cubic-bezier(0.4,0.2,0.2,1); cursor:pointer; }
+  .flashcard.flipped { transform:rotateY(180deg); }
+  .card-face { position:absolute; top:0; left:0; right:0; min-height:360px; backface-visibility:hidden; -webkit-backface-visibility:hidden; border-radius:20px; padding:40px; display:flex; flex-direction:column; box-shadow:var(--shadow-lg); border:1px solid var(--border); }
+  .card-front { background:var(--surface); align-items:center; justify-content:center; text-align:center; }
+  .card-back { background:var(--ink); color:white; transform:rotateY(180deg); align-items:flex-start; justify-content:flex-start; }
+  .card-tag { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.1em; color:var(--accent); margin-bottom:20px; display:flex; align-items:center; gap:6px; }
+  .card-back .card-tag { color:var(--accent2); }
+  .card-question { font-family:'Noto Serif SC',serif; font-size:22px; font-weight:600; line-height:1.5; color:var(--ink); max-width:520px; }
+  .card-answer { font-size:14px; line-height:1.9; color:rgba(255,255,255,0.85); white-space:pre-wrap; overflow-y:auto; max-height:280px; }
+  .flip-hint { margin-top:auto; font-size:12px; color:var(--ink3); display:flex; align-items:center; gap:6px; }
+  .flip-hint-icon { width:28px; height:28px; border-radius:50%; background:var(--surface2); display:flex; align-items:center; justify-content:center; font-size:14px; }
+  .rating-row { display:flex; gap:12px; justify-content:center; max-width:680px; margin:0 auto; }
+  .rating-btn { flex:1; padding:14px; border-radius:12px; border:1.5px solid var(--border); background:var(--surface); cursor:pointer; font-family:'DM Sans',sans-serif; font-size:13px; font-weight:500; color:var(--ink); transition:all 0.2s; text-align:center; }
+  .rating-btn:hover { transform:translateY(-2px); box-shadow:var(--shadow); }
+  .rating-btn.again { border-color:#E57373; color:#C62828; background:#FFEBEE; }
+  .rating-btn.hard { border-color:#FFB74D; color:#E65100; background:#FFF3E0; }
+  .rating-btn.good { border-color:#81C784; color:#2E7D32; background:#E8F5E9; }
+  .rating-btn.easy { border-color:#64B5F6; color:#1565C0; background:#E3F2FD; }
+  .rating-emoji { font-size:18px; display:block; margin-bottom:4px; }
+  .study-category-badge { display:inline-flex; align-items:center; gap:8px; padding:8px 16px; border-radius:100px; background:var(--accent-bg); color:var(--accent); font-size:12px; font-weight:600; border:1px solid rgba(212,82,26,0.2); }
+
+  /* COMPLETE */
+  .complete-wrap { max-width:480px; margin:60px auto; text-align:center; }
+  .complete-emoji { font-size:64px; margin-bottom:20px; animation:bounce 0.6s ease; }
+  @keyframes bounce { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }
+  .complete-title { font-family:'Noto Serif SC',serif; font-size:28px; font-weight:700; margin-bottom:10px; }
+  .complete-sub { font-size:15px; color:var(--ink2); margin-bottom:32px; line-height:1.6; }
+  .complete-stats { display:flex; gap:16px; justify-content:center; margin-bottom:32px; }
+  .complete-stat { background:var(--surface); border-radius:var(--radius); padding:16px 24px; border:1px solid var(--border); }
+  .complete-stat-val { font-family:'Noto Serif SC',serif; font-size:28px; font-weight:700; }
+  .complete-stat-val.orange { color:var(--accent); }
+  .complete-stat-val.green-c { color:var(--green); }
+  .complete-stat-label { font-size:12px; color:var(--ink3); margin-top:4px; }
+
+  /* ALL CARDS */
+  .filter-row { display:flex; gap:10px; margin-bottom:24px; flex-wrap:wrap; }
+  .filter-btn { padding:7px 16px; border-radius:100px; border:1.5px solid var(--border); background:var(--surface); font-size:13px; cursor:pointer; font-family:'DM Sans',sans-serif; color:var(--ink2); transition:all 0.18s; }
+  .filter-btn.active { background:var(--ink); color:white; border-color:var(--ink); }
+  .filter-btn:hover:not(.active) { border-color:var(--accent); color:var(--accent); }
+  .cards-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; }
+  .mini-card { background:var(--surface); border-radius:var(--radius); padding:20px; border:1.5px solid var(--border); cursor:pointer; transition:all 0.2s; }
+  .mini-card:hover { border-color:var(--accent); box-shadow:0 4px 20px rgba(212,82,26,0.1); transform:translateY(-2px); }
+  .mini-card-cat { font-size:10px; color:var(--accent); font-weight:600; text-transform:uppercase; letter-spacing:0.1em; margin-bottom:8px; }
+  .mini-card-q { font-size:14px; font-weight:500; color:var(--ink); line-height:1.5; margin-bottom:10px; }
+  .mini-card-preview { font-size:12px; color:var(--ink3); line-height:1.5; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+
+  /* NOTIFICATION */
+  .notif { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(80px); background:var(--ink); color:white; padding:14px 22px; border-radius:100px; font-size:14px; box-shadow:var(--shadow-lg); z-index:999; display:flex; align-items:center; gap:10px; transition:transform 0.3s ease; white-space:nowrap; }
+  .notif.show { transform:translateX(-50%) translateY(0); }
+
+  /* RESPONSIVE */
+  @media (max-width: 768px) {
+    .sidebar { transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); }
+    .menu-btn { display: flex; }
+    .overlay.show { display: block; }
+    .main { margin-left: 0; padding: 20px 16px; padding-top: 64px; max-width: 100vw; }
+    .stats-row { grid-template-columns: repeat(2,1fr); gap: 10px; }
+    .two-col { grid-template-columns: 1fr; }
+    .today-banner { flex-direction: column; gap: 16px; }
+    .today-banner-right { text-align: left; }
+    .rating-row { gap: 8px; }
+    .rating-btn { padding: 10px 6px; font-size: 12px; }
+    .card-face { padding: 24px; }
+    .card-question { font-size: 18px; }
+    .sync-badge { top: 64px; right: 12px; }
+  }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div class="loading-screen" id="loading-screen">
+  <div class="loading-logo">小尤备考</div>
+  <div class="loading-sub">正在同步学习进度...</div>
+  <div class="loading-spinner"></div>
+</div>
+
+<!-- Sync Badge -->
+<div class="sync-badge syncing" id="sync-badge">
+  <div class="sync-dot pulse"></div>
+  <span id="sync-text">同步中</span>
+</div>
+
+<!-- Mobile menu btn -->
+<button class="menu-btn" id="menu-btn" onclick="toggleSidebar()">☰</button>
+<div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">小尤备考</div>
+    <div class="sidebar-sub">Interview Prep · 2025</div>
+    <div class="sidebar-section-title">导航</div>
+    <div class="nav-item active" onclick="showView('dashboard');closeSidebar()"><span class="icon">🏠</span> 今日概览</div>
+    <div class="nav-item" onclick="startStudy('today');closeSidebar()"><span class="icon">🃏</span> 开始学习</div>
+    <div class="nav-item" onclick="showView('allcards');closeSidebar()"><span class="icon">📚</span> 全部卡牌</div>
+    <div class="sidebar-section-title">分类练习</div>
+    <div class="nav-item" onclick="startStudy('cat','自我认知');closeSidebar()"><span class="icon">💬</span> 自我认知</div>
+    <div class="nav-item" onclick="startStudy('cat','产品认知');closeSidebar()"><span class="icon">🧠</span> 产品认知</div>
+    <div class="nav-item" onclick="startStudy('cat','首页改版');closeSidebar()"><span class="icon">🏡</span> 首页改版</div>
+    <div class="nav-item" onclick="startStudy('cat','Feeds优化');closeSidebar()"><span class="icon">📊</span> Feeds优化</div>
+    <div class="nav-item" onclick="startStudy('cat','Agent');closeSidebar()"><span class="icon">🤖</span> 度假Agent</div>
+    <div class="nav-item" onclick="startStudy('cat','智能推荐');closeSidebar()"><span class="icon">✨</span> 智能推荐</div>
+    <div class="streak-box">
+      <div class="streak-fire">🔥</div>
+      <div class="streak-num" id="sidebar-streak">0</div>
+      <div class="streak-label">连续打卡天数</div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <div class="view active" id="view-dashboard">
+      <div class="page-title">你好，小尤 👋</div>
+      <div class="page-sub" id="today-date-label">今天是面试备考的关键一天</div>
+
+      <div class="today-banner">
+        <div class="today-banner-left">
+          <h2>今日学习任务</h2>
+          <p id="today-topic-label">加载今日主题中...</p>
+          <div class="banner-btns">
+            <button class="btn btn-primary" onclick="startStudy('today')">▶ 开始复习</button>
+            <button class="btn btn-ghost" onclick="doCheckin()">✓ 今日打卡</button>
+          </div>
+        </div>
+        <div class="today-banner-right">
+          <div class="banner-count" id="today-card-count">—</div>
+          <div class="banner-count-label">张卡牌待复习</div>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label">总卡牌数</div>
+          <div class="stat-val">26</div>
+          <div class="stat-sub">覆盖4大项目</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">今日完成</div>
+          <div class="stat-val accent" id="stat-today-done">0</div>
+          <div class="stat-sub">张已复习</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">连续打卡</div>
+          <div class="stat-val green" id="stat-streak">0</div>
+          <div class="stat-sub">天不间断</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">累计学习</div>
+          <div class="stat-val" id="stat-total-studied">0</div>
+          <div class="stat-sub">张次</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">📅 每日学习计划</div>
+          <table class="schedule-table">
+            <thead><tr><th style="width:70px">星期</th><th>复习主题</th><th style="width:55px">卡牌数</th></tr></thead>
+            <tbody id="schedule-tbody"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-title">✅ 打卡记录</div>
+          <div style="font-size:12px;color:var(--ink3);margin-bottom:14px;">近30天</div>
+          <div class="checkin-grid" id="checkin-grid"></div>
+          <div style="margin-top:20px;text-align:center;">
+            <button class="btn btn-outline" onclick="doCheckin()" style="font-size:13px;padding:10px 20px;">📌 今日打卡</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STUDY VIEW -->
+    <div class="view" id="view-study">
+      <div class="study-header">
+        <button class="btn btn-outline" onclick="showView('dashboard')" style="font-size:13px;padding:8px 16px;">← 返回</button>
+        <div class="study-progress-bar"><div class="study-progress-fill" id="study-progress-fill" style="width:0%"></div></div>
+        <div class="study-counter" id="study-counter">0 / 0</div>
+      </div>
+      <div style="text-align:center;margin-bottom:20px;">
+        <div class="study-category-badge" id="study-cat-badge">📚 全部卡牌</div>
+      </div>
+      <div class="flashcard-wrap">
+        <div class="flashcard" id="flashcard" onclick="flipCard()">
+          <div class="card-face card-front">
+            <div class="card-tag" id="card-cat-tag">● 自我认知</div>
+            <div class="card-question" id="card-question">问题加载中...</div>
+            <div class="flip-hint"><div class="flip-hint-icon">↩</div>点击翻转查看答案</div>
+          </div>
+          <div class="card-face card-back">
+            <div class="card-tag" id="card-cat-tag-back">● 自我认知</div>
+            <div class="card-answer" id="card-answer">答案加载中...</div>
+          </div>
+        </div>
+      </div>
+      <div class="rating-row" id="rating-row" style="display:none;">
+        <div class="rating-btn again" onclick="rateCard('again')"><span class="rating-emoji">😰</span>再来一次</div>
+        <div class="rating-btn hard" onclick="rateCard('hard')"><span class="rating-emoji">😅</span>有点难</div>
+        <div class="rating-btn good" onclick="rateCard('good')"><span class="rating-emoji">😊</span>还不错</div>
+        <div class="rating-btn easy" onclick="rateCard('easy')"><span class="rating-emoji">🎉</span>很熟练</div>
+      </div>
+    </div>
+
+    <!-- COMPLETE VIEW -->
+    <div class="view" id="view-complete">
+      <div class="complete-wrap">
+        <div class="complete-emoji">🎊</div>
+        <div class="complete-title">今日任务完成！</div>
+        <div class="complete-sub">太棒了小尤，你又完成了一轮复习。<br>坚持就是胜利，offer在向你靠近 💪</div>
+        <div class="complete-stats">
+          <div class="complete-stat"><div class="complete-stat-val orange" id="complete-count">—</div><div class="complete-stat-label">复习张数</div></div>
+          <div class="complete-stat"><div class="complete-stat-val green-c" id="complete-streak">—</div><div class="complete-stat-label">连续打卡</div></div>
+        </div>
+        <div style="display:flex;gap:12px;justify-content:center;">
+          <button class="btn btn-primary" onclick="startStudy('today')">再来一轮</button>
+          <button class="btn btn-outline" onclick="showView('dashboard')">返回首页</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ALL CARDS VIEW -->
+    <div class="view" id="view-allcards">
+      <div class="page-title">全部卡牌</div>
+      <div class="page-sub">共 26 张，点击任意卡牌可单独练习</div>
+      <div class="filter-row" id="filter-row"></div>
+      <div class="cards-grid" id="cards-grid"></div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Notification -->
+<div class="notif" id="notif">
+  <span id="notif-icon">✅</span>
+  <span id="notif-text">打卡成功！</span>
+</div>
+
+<!-- Firebase SDK -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ── Firebase Config ──────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyAmZrMO9O86PXYLNNC7D7GacIhgtXSoQf8",
+  authDomain: "jianfei-2744b.firebaseapp.com",
+  databaseURL: "https://jianfei-2744b-default-rtdb.firebaseio.com",
+  projectId: "jianfei-2744b",
+  storageBucket: "jianfei-2744b.firebasestorage.app",
+  messagingSenderId: "479159555380",
+  appId: "1:479159555380:web:e082ae010c4fdf654e0161",
+  measurementId: "G-J6ZD0ZSLBS"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const DOC_ID = 'xiaoyou_progress';
+
+// ── Sync helpers ──────────────────────────
+function setSyncStatus(status) {
+  const badge = document.getElementById('sync-badge');
+  const text = document.getElementById('sync-text');
+  const dot = badge.querySelector('.sync-dot');
+  badge.className = 'sync-badge ' + status;
+  dot.className = 'sync-dot' + (status === 'syncing' ? ' pulse' : '');
+  text.textContent = status === 'synced' ? '已同步' : status === 'syncing' ? '同步中' : '离线';
+}
+
+async function loadFromFirebase() {
+  try {
+    setSyncStatus('syncing');
+    const ref = doc(db, 'progress', DOC_ID);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      const data = snap.data();
+      window.state = { ...window.state, ...data };
+    }
+    setSyncStatus('synced');
+  } catch(e) {
+    console.warn('Firebase load failed, using localStorage', e);
+    setSyncStatus('offline');
+  }
+}
+
+async function saveToFirebase() {
+  try {
+    setSyncStatus('syncing');
+    const ref = doc(db, 'progress', DOC_ID);
+    await setDoc(ref, { ...window.state, updatedAt: new Date().toISOString() });
+    setSyncStatus('synced');
+  } catch(e) {
+    console.warn('Firebase save failed', e);
+    setSyncStatus('offline');
+    // fallback to localStorage
+    localStorage.setItem('xiaoyou_state', JSON.stringify(window.state));
+  }
+}
+
+// expose to global
+window.saveToFirebase = saveToFirebase;
+
+// ── INIT ──────────────────────────────────
+window.state = {
+  streak: 0, totalStudied: 0, todayDone: 0,
+  checkins: [], ratings: {}, lastStudyDate: ''
+};
+
+// load localStorage first (instant), then firebase (authoritative)
+try {
+  const ls = localStorage.getItem('xiaoyou_state');
+  if (ls) window.state = { ...window.state, ...JSON.parse(ls) };
+} catch(e){}
+
+await loadFromFirebase();
+
+// reset today done if new day
+const todayStr = new Date().toISOString().split('T')[0];
+if (window.state.lastStudyDate !== todayStr) {
+  window.state.todayDone = 0;
+  window.state.lastStudyDate = todayStr;
+}
+
+// boot app
+document.getElementById('loading-screen').classList.add('hide');
+window.initApp();
+</script>
+
+<script>
+// ══════════════════════════════════════════
+// CARD DATA
+// ══════════════════════════════════════════
+const CARDS = [
+  { cat:'自我认知', q:'请用3分钟以内完成自我介绍', a:`【结构】毕业院校 → 工作经历 → 三大能力 → 求职意向
+
+【开头】中国农业大学985硕士，同程旅行AI产品经理，2年经验，核心竞争力：懂旅游业务 × 能用AI算法拿结果
+
+【三大核心结果】
+① 策略优化：瀑布流CTR 15.4%→23.8%，人均浏览量翻倍
+② 差异化运营：微信端出差定制模块，需求单量+590%
+③ AI落地：度假Agent解决率85%，夜间转化率+235%，30秒响应率25%→90%+
+
+【收尾】不只做传统推荐，更能通过AI寻找业务增量` },
+
+  { cat:'自我认知', q:'风景园林专业为什么做产品经理？', a:`【核心逻辑】不是偶然跨行，是底层能力迁移
+
+【两个迁移点】
+① 场景化规划：园林=规划人在空间的流动路径 → 产品=设计用户在界面的决策路径
+② 跨角色协同：施工/造价/甲方协同 → 算法/研发/运营协同，直接迁移
+
+【收尾】专业背景赋予了全链路视角和协调资源推动落地的底层能力` },
+
+  { cat:'自我认知', q:'长期职业规划怎么考虑？', a:`【定位】增长驱动型AI产品经理，核心主线：用技术手段解决业务矛盾的最优解
+
+【三段路径】
+① 扎根期：商家端中后台 → 沉淀数据底座思维
+② 跨越期：首页改版 → 人力堆砌到天花板，算法才能指数增长
+③ 进化期：Agent 0→1 → AI是解决高服务成本+转化波动的终极武器
+
+【未来3-5年】依托大厂，用"懂后台×懂前台×懂AI调优"的交叉背景，探索多模态/Agent编排重构旅游产品生产销售链路` },
+
+  { cat:'自我认知', q:'你的优点和缺点是什么？', a:`【优点1 全链路操盘思维】
+部门规模小，每个项目都覆盖需求挖掘→设计→落地→验证→复盘，决策更兼顾落地性和业务价值
+
+【优点2 主动性和自驱力】
+算法知识和Prompt工程均利用下班时间自学，拿到CTR翻倍/解决率85%+，真心想做好所以不觉得是负担
+
+【缺点】缺乏1→100规模化迭代的大厂级实操经验
+改进：① 复盘所有0→1项目提炼可迁移逻辑 ② 主动研究大厂1→100操盘思路` },
+
+  { cat:'自我认知', q:'为什么考虑离职？', a:`【三段式】
+① 我有：多个0→1落地完整经验（Agent/瀑布流/双端模块），全流程操盘能力
+② 我想：把实践方法论化，在更大规模用户和团队里做到1→100
+③ 贵司：AI布局前沿+技术实力强，岗位定位与我成长诉求匹配
+
+注意：侧重主动成长诉求，不说"技术资源受限"等负面措辞` },
+
+  { cat:'自我认知', q:'压力大或受挫的经历？', a:`【背景】瀑布流优化初期：多线作战+无专属算法+技术壁垒，排期滞后2周
+
+【三个破局动作】
+① 做减法：重梳优先级，80%精力梭哈核心项目
+② 拉齐认知：建每日10分钟跨团队同步会，高频对齐当天堵点
+③ 硬啃技术：下班补算法基础，目标"能与研发同频对话"
+
+【结果】追回滞后2周排期，CTR 15%→23%
+
+【两点成长】
+· 跨领域项目要提前做知识储备
+· 多需求并行时优先级梳理是核心` },
+
+  { cat:'自我认知', q:'AI产品经理和传统产品经理的核心区别？', a:`【四个维度】
+① 能力要求：传统=需求-功能-落地；AI PM额外需懂技术边界/大模型调优/Prompt工程
+② 工作重心：传统=功能设计；AI PM=场景与AI能力匹配+人机协同边界定义
+③ 协作模式：传统=研发+运营；AI PM需深度绑定算法/数据，做"业务与技术的翻译官"
+④ 价值逻辑：传统=满足明确需求；AI PM还能挖掘隐性需求+实现效率规模化提升
+
+【收尾】传统PM做"确定性的功能"，AI PM做"不确定性的智能能力落地"` },
+
+  { cat:'自我认知', q:'如何理解AI Agent？', a:`【定义】自主感知→意图理解→决策规划→执行落地→持续进化的智能体，本质是"能自主解决问题"
+
+vs传统客服：传统=一问一答固定FAQ；Agent=从模糊需求出发完成全流程自主决策执行
+
+【四个核心特征（以度假Agent为例）】
+① 大脑LLM：意图识别，准确性88.89%→97.32%
+② 规划Planning：任务拆解，三亚5日→出发地/库存/产品三步
+③ 记忆Memory：上下文记忆，"带小孩"贯穿全程推荐过滤
+④ 工具Tool Use：实时调用API查库存/价格，不是在"编"数据` },
+
+  { cat:'自我认知', q:'你更倾向0→1还是1→100？', a:`【答案】在1→100中寻找0→1的创新机会
+
+【理由】纯0→1不确定性大，更喜欢从数据反馈中发现结构性痛点
+
+【举例】夜间智能体表面是1→100转化优化，实质是洞察"夜间服务真空"发起的0→1尝试
+
+【收尾】喜欢精细化迭代的确定性增长，同时时刻准备用AI打破增长瓶颈` },
+
+  { cat:'产品认知', q:'如何跟进AI发展动态？', a:`【三个渠道】
+① 日常快讯：The Rundown AI + Superhuman AI，5-10分钟/日
+② 实战学习：以项目带学习，把项目问题转化为学习重点
+③ 竞品研究：携程TripGenie/飞猪问一问；艾瑞/易观行业报告
+
+【常用工具】
+· Dify：提示词工程+工作流搭建
+· Cursor+Ready：可视化数据+原型图
+· 豆包：需求梳理/复盘/模拟用户提问
+· 千问：测试垂类意图识别能力
+· NotebookLM+Gamma：文本一键生成PPT` },
+
+  { cat:'产品认知', q:'同程为什么大力投入AI？', a:`【三个维度】
+① 战略层：头部OTA，AI是未来10年核心基础设施；"程心AI"大模型，OTA首个完成双备案企业
+② 降本增效：旅游咨询峰值高（节假日是日常3-5倍），AI承接90%标准化服务，人工聚焦高价值定制
+③ 流量变现：OTA流量向内容平台倾斜，AIGC构建内容生产流水线，种草→转化闭环` },
+
+  { cat:'首页改版', q:'介绍一下首页改版这个项目', a:`【背景】搜索渗透仅50.45%+瀑布流CTR 15.4%低于竞品19.23%，启动改版
+
+【目标】渗透率76.5%→85%，交易产能营收环比+15%
+
+【用户拆解】
+· 高意向用户（买酱油）→ 降搜索成本，快速直达
+· 泛意向用户（逛逛）→ 提升探索体验，愿意逛起来
+
+【三大动作】
+① 搜索简化：只保留出发地+目的地，加热门/历史快捷入口
+② 瀑布流升级：样式优化+新增笔记/销售卡/定制师卡+算法推荐优化
+③ 屏效平衡：私域滑动抽屉+门店独立模块+压缩运营位
+
+【结果】列表页渗透+20.17%，首页GMV+34.63%，CTR 15.4%→23.8%，私域加粉+50.65%` },
+
+  { cat:'首页改版', q:'"好逛"如何量化成可执行目标？', a:`【拆解逻辑】好逛本质=用户愿意主动停留+深度探索
+
+【两个量化方向】
+① 停留意愿 → 首页点击渗透率（首页点击UV / 页面曝光UV）
+② 探索动力 → 瀑布流卡片曝光数量（首屏以下的下滑行为）` },
+
+  { cat:'首页改版', q:'出境游营收+803%，怎么归因？不担心是大促带来的？', a:`【排除方法】同时期做了AB实验，对比新旧版本，直接排除大促/降价/节日等外部因素
+
+【归因方式】每个模块都埋了渠道参数，追踪每个渠道后续交易转化
+
+【核心归因】
+· 改版前：直接推产品，用户连目的地都没想好，命中率极低
+· 改版后：新增热门出境目的地卡片，用"目的地"宽泛钩子先圈住潜在需求，列表页再精准承接` },
+
+  { cat:'首页改版', q:'首页改版遇到的最大挑战？', a:`【问题】多业务线资源争夺+屏效平衡，私域/门店容易被运营位挤到第二屏
+
+【四个解法】
+① 私域：动态滑动抽屉，不占屏效但滚动可见
+② 考虑机型适配，防组件遮挡
+③ 压缩运营位空间
+④ 门店：独立模块，不会被遮挡
+
+【结果】私域加粉+50.65%，门店点击+12.65%，运营位点击+11.21%` },
+
+  { cat:'首页改版', q:'首页改版后续的优化方向？', a:`【核心方向】微信端流量是APP的10倍但转化不如APP，在大交通高频人群中找度假落脚点
+
+【场景】出差买机票/火车票 → 闲置时间 → 推度假服务
+
+【定制组件】只需填目的地+手机号，联系定制师规划行程
+
+【验证】上线7天带来10492个需求单，GMV超20万` },
+
+  { cat:'Feeds优化', q:'介绍一下Feeds组件全链路优化项目', a:`【背景】首页改版后瀑布流CTR 13.2%，推荐同质化严重（每个苏州用户都看到一样周边游，无出境产品）
+
+【目标】点击率13.2%→20%，带动GMV提升
+
+【两大动作】
+① C端：卡片样式1:1→3:4 + 新增笔记卡/销售转化卡/定制师卡
+② 后端：算法推荐排序优化（用户行为+交易数据+所在地+属性标签+供应商等级）
+
+【结果】CTR 15.4%→23.8%（+54.54%），人均浏览卡片数6.81→13.65（+100.4%），GMV+54.68%` },
+
+  { cat:'Feeds优化', q:'如何定位到两个核心问题？', a:`【两个方法】
+① 竞品对标：携程有多种组件类型，我们只有推荐商品卡一种 → 锁定"组件单一"
+② 推荐数据分析：每个苏州用户推荐都一样，仅按所在地推荐 → 锁定"推荐精准度低"（且导致用户看不到出境产品）` },
+
+  { cat:'Feeds优化', q:'新增三类卡片分别对用户有什么价值？', a:`【定制师卡片】
+吸引有定制诉求的用户，部门有定制需求单KPI
+
+【笔记卡片】
+UGC内容真实，为泛出游人群提供出游灵感和种草效果，技术实现简单（复用公共笔记接口）
+
+【目的地卡片】
+旅游决策=确认目的地→对比产品→下单，目的地是关键钩子，为泛出游用户提供灵感` },
+
+  { cat:'Feeds优化', q:'怎么验证是卡片视觉优化有效还是算法策略有效？', a:`【四组AB实验设计】
+A组：新样式 + 新策略
+B组：新样式 + 旧策略
+C组：旧样式 + 新策略
+D组：旧样式 + 旧策略
+
+【验证样式效果】对比(A vs C) + (B vs D)，取平均值
+
+【结论】样式优化效果更好
+【原因猜测】旅游低频场景，用户行为稀疏，策略刚上线数据不足效果不明显` },
+
+  { cat:'Feeds优化', q:'Feeds项目最大的卡点是什么，怎么解决？', a:`【卡点】静态数据体系0→1搭建，跨部门协同标准缺失
+具体：字段对齐反复暴露漏字段 + 外部团队对业务理解不足导致兜底场景缺失
+
+【三个机制】
+① 字段对齐双向清单：字段名→算法逻辑→底表→研发负责人→验收标准，三方确认
+② 兜底场景双测机制：梳理已知兜底场景清单，算法/测试/外部团队按清单执行
+③ 跨团队每周进度同步会：每天固定时间同步进度+暴露问题+需要支持
+
+【效果】节省对齐成本25.6%，降低算法返工率89.1%` },
+
+  { cat:'Agent', q:'介绍一下度假售前Agent项目', a:`【背景】咨询后转化率是静默下单4倍；但淡旺季人力矛盾+销售培养成本高+质量参差不齐
+
+【切入点】夜间23:00-次日9:00，咨询量占比18.9%
+
+【关键产出】
+· 效率：承接率≥90%，IM 15秒回复率≥80%，节省20%人力
+· 转化：夜间开口率≥40%，转化率+235%，预计年GMV+562w
+· 实际：30秒响应率25%→90%+，覆盖率79.23%，解决率85%` },
+
+  { cat:'Agent', q:'哪些场景AI可以做，哪些不能替代人工？衡量标准是什么？', a:`【衡量标准两条】
+① 标准化程度与数据可得性：有结构化可调用接口数据？AI绝不无中生有
+② 场景复杂度与决策自由度：是否超出预设边界，是否需要主观判断？
+
+【AI可承接（有明确答案/无决策空间/数据可追溯）】
+· 产品基础信息：行程/费用/退改/儿童价
+· 夜间开口引导与基础答疑
+· 意图识别与话术匹配
+
+【人工不可替代（数据不可得/决策需灵活/需人情化沟通）】
+· 动态非标信息：当前报名人数（供应商未入接口）
+· 定制化需求沟通：调整酒店/增加景点
+· 复杂投诉应急：航班延误/酒店降级` },
+
+  { cat:'Agent', q:'具体的Bad Case是什么？如何通过调整Prompt解决的？', a:`【Bad Case】
+用户问："有没有没大交通的？"
+AI行为：识别到"交通"两字 → 跑到"交通信息咨询" → 开始讲怎么坐车
+实际意图：产品类型过滤（只要当地游，不含往返机票套餐）
+
+【三个调优动作】
+① 引入业务潜台词词库：System Prompt明确"不含大交通/当地参团/自己过去" → 优先意图=产品类型过滤
+② 增加反思确认：不确定时先反问"您是想找不含往返交通的当地游产品吗？"
+③ 效果：助推答案准确性88.89%→97.32%
+
+核心思考：AI PM要把行业"行话"翻译给模型听，比模型更懂用户的"话外音"` },
+
+  { cat:'Agent', q:'Agent落地遇到的最大挑战？', a:`【挑战】旅游行业专属术语理解偏差
+"铁发团"被理解成"高铁出发的团"，术语相关转人工率高达60%
+
+【四步解决方案】
+① 建旅游术语词典：梳理23个高频术语（名称+精准定义+用户关心的卖点）
+② 术语与产品标签绑定：商家上架时必须勾选对应术语标签，结构化可被AI读取
+③ 场景化Prompt优化：先讲卖点→再给定义→绑定权益
+④ 数据闭环：监控准确率+有帮助率+转人工率
+
+【效果】准确率35%→90%，转人工率60%→42%，满意度93%` },
+
+  { cat:'智能推荐', q:'介绍一下智能推荐2.0项目', a:`【背景】1.0版本在详情页效果不错，但首页/列表页进入的模糊意图用户无法主动服务
+
+【目标】IM整体咨询转化率提升（实现+16.8%），意图澄清成功率≥80%（实现85%+），答非所问降低30%
+
+【三大工作模块】
+① 听懂用户：意图澄清追问模块
+② 主动推荐：目的地推荐+产品推荐（平台vs商家专属两种身份）
+③ 人机协作：转人工场景清单+触发逻辑+人工待办同步
+
+【核心成果】沉淀含"负向偏好"的结构化用户档案，IM咨询转化率+16.8%` },
+
+  { cat:'智能推荐', q:'2.0 vs 1.0最大的提升在哪里？', a:`【核心转变】角色定位：被动客服 → 主动导购
+
+1.0：局限详情页，解决"这个东西好不好"，本质是FAQ机器人，你问我答
+
+2.0：覆盖首页/列表页，解决"我应该买什么"，本质是AI导购，我懂你我帮你选
+· 基于用户停留时长/点击偏好主动弹窗开口词
+· 实现从流量被动承接 → 用户主动拦截转化，直接贡献增长` },
+
+  { cat:'智能推荐', q:'系统如何处理用户提出的"不要购物团"等排斥项？', a:`【负向偏好机制】
+设计专门"排斥项(Negative Intent)"槽位
+
+【实时提取】用户说"不要购物团/不想去古镇/避开早起赶路"
+→ 画像更新引擎实时提取，更新到短期画像
+
+【强过滤】召回产品时以排斥项作为强过滤条件
+带"购物店/隐性消费"标签的产品直接过滤，绝不出现在推荐列表
+
+【价值】真正理解和尊重用户真实意愿，提升信任度和体验` },
+];
+
+// ── SCHEDULE ────────────────────────────
+const SCHEDULE = [
+  { day:'周一', topics:['自我认知'], chips:['自我介绍','转型背景','职业规划'], count:9 },
+  { day:'周二', topics:['产品认知','首页改版'], chips:['AI认知','同程战略','首页拆解'], count:7 },
+  { day:'周三', topics:['Feeds优化'], chips:['问题定位','AB实验','特征提取'], count:5 },
+  { day:'周四', topics:['Agent'], chips:['项目介绍','Bad Case','术语挑战'], count:4 },
+  { day:'周五', topics:['智能推荐'], chips:['1.0 vs 2.0','负向偏好','推荐设计'], count:3 },
+  { day:'周六', topics:['全部复习'], chips:['随机抽查','重点强化'], count:13 },
+  { day:'周日', topics:['模拟面试'], chips:['自由发挥','计时练习'], count:26 },
+];
+
+// ── STUDY ENGINE ────────────────────────
+let studyQueue = [], studyIndex = 0, isFlipped = false, sessionDone = 0;
+
+function startStudy(mode, catFilter) {
+  let pool = [...CARDS];
+  if (mode === 'today') {
+    const dow = new Date().getDay();
+    const schedIdx = dow === 0 ? 6 : dow - 1;
+    const sched = SCHEDULE[schedIdx];
+    if (sched.topics[0] === '全部复习' || sched.topics[0] === '模拟面试') {
+      pool = [...CARDS].sort(() => Math.random() - 0.5);
+    } else {
+      pool = CARDS.filter(c => sched.topics.some(t => c.cat.includes(t)));
+      if (!pool.length) pool = [...CARDS];
+    }
+    document.getElementById('study-cat-badge').textContent = '📅 ' + sched.topics.join(' · ');
+  } else if (mode === 'cat') {
+    pool = CARDS.filter(c => c.cat === catFilter);
+    document.getElementById('study-cat-badge').textContent = '🏷 ' + catFilter;
+  } else {
+    document.getElementById('study-cat-badge').textContent = '📚 全部卡牌';
+  }
+  studyQueue = pool.sort(() => Math.random() - 0.5);
+  studyIndex = 0; sessionDone = 0; isFlipped = false;
+  showView('study');
+  renderStudyCard();
+}
+window.startStudy = startStudy;
+
+function renderStudyCard() {
+  if (studyIndex >= studyQueue.length) { showComplete(); return; }
+  const card = studyQueue[studyIndex];
+  const pct = Math.round((studyIndex / studyQueue.length) * 100);
+  document.getElementById('study-progress-fill').style.width = pct + '%';
+  document.getElementById('study-counter').textContent = (studyIndex+1) + ' / ' + studyQueue.length;
+  document.getElementById('card-cat-tag').textContent = '● ' + card.cat;
+  document.getElementById('card-cat-tag-back').textContent = '● ' + card.cat;
+  document.getElementById('card-question').textContent = card.q;
+  document.getElementById('card-answer').textContent = card.a;
+  document.getElementById('flashcard').classList.remove('flipped');
+  isFlipped = false;
+  document.getElementById('rating-row').style.display = 'none';
+}
+
+function flipCard() {
+  if (isFlipped) return;
+  isFlipped = true;
+  document.getElementById('flashcard').classList.add('flipped');
+  setTimeout(() => { document.getElementById('rating-row').style.display = 'flex'; }, 300);
+}
+window.flipCard = flipCard;
+
+function rateCard(rating) {
+  window.state.totalStudied++;
+  window.state.todayDone++;
+  sessionDone++;
+  if (rating === 'again') studyQueue.push(studyQueue[studyIndex]);
+  studyIndex++;
+  saveState();
+  updateDashboardStats();
+  renderStudyCard();
+}
+window.rateCard = rateCard;
+
+function showComplete() {
+  doCheckin();
+  document.getElementById('complete-count').textContent = sessionDone;
+  document.getElementById('complete-streak').textContent = window.state.streak + ' 天';
+  showView('complete');
+}
+
+// ── CHECK-IN ────────────────────────────
+function doCheckin() {
+  const today = new Date().toISOString().split('T')[0];
+  if (!window.state.checkins.includes(today)) {
+    window.state.checkins.push(today);
+    let streak = 0, d = new Date();
+    while(true) {
+      const ds = d.toISOString().split('T')[0];
+      if (window.state.checkins.includes(ds)) { streak++; d.setDate(d.getDate()-1); }
+      else break;
+    }
+    window.state.streak = streak;
+    saveState();
+    updateDashboardStats();
+    renderCheckinGrid();
+    showNotif('🎉', '打卡成功！连续第 ' + window.state.streak + ' 天 🔥');
+  } else {
+    showNotif('✅', '今天已经打过卡啦！');
+  }
+}
+window.doCheckin = doCheckin;
+
+function saveState() {
+  localStorage.setItem('xiaoyou_state', JSON.stringify(window.state));
+  if (window.saveToFirebase) window.saveToFirebase();
+}
+
+// ── RENDER ──────────────────────────────
+function renderSchedule() {
+  const dow = new Date().getDay();
+  const days = ['周日','周一','周二','周三','周四','周五','周六'];
+  const todayDay = days[dow];
+  document.getElementById('schedule-tbody').innerHTML = SCHEDULE.map(s => `
+    <tr>
+      <td><span class="day-tag ${s.day===todayDay?'today':''}">${s.day}</span></td>
+      <td>
+        <div style="font-weight:500;font-size:13px;margin-bottom:4px;">${s.topics.join(' + ')}</div>
+        <div class="topic-chips">${s.chips.map(c=>`<span class="chip">${c}</span>`).join('')}</div>
+      </td>
+      <td style="color:var(--ink2);font-size:13px;font-weight:500;">${s.count}</td>
+    </tr>`).join('');
+}
+
+function renderCheckinGrid() {
+  const today = new Date().toISOString().split('T')[0];
+  const days = [];
+  for (let i=29;i>=0;i--) { const d=new Date(); d.setDate(d.getDate()-i); days.push(d.toISOString().split('T')[0]); }
+  document.getElementById('checkin-grid').innerHTML = days.map(d => {
+    const done = window.state.checkins.includes(d);
+    const isToday = d===today;
+    return `<div class="checkin-dot ${done?'done':''} ${isToday?'today-dot':''}">${new Date(d).getDate()}</div>`;
+  }).join('');
+}
+
+function updateDashboardStats() {
+  const s = window.state;
+  document.getElementById('stat-streak').textContent = s.streak;
+  document.getElementById('stat-today-done').textContent = s.todayDone;
+  document.getElementById('stat-total-studied').textContent = s.totalStudied;
+  document.getElementById('sidebar-streak').textContent = s.streak;
+  const dow = new Date().getDay();
+  const sched = SCHEDULE[dow===0?6:dow-1];
+  document.getElementById('today-card-count').textContent = sched.count;
+  document.getElementById('today-topic-label').textContent = '今日主题：' + sched.topics.join(' · ');
+  const opts = {year:'numeric',month:'long',day:'numeric',weekday:'long'};
+  document.getElementById('today-date-label').textContent = new Date().toLocaleDateString('zh-CN',opts);
+}
+
+function renderAllCards(catFilter) {
+  const cards = catFilter ? CARDS.filter(c=>c.cat===catFilter) : CARDS;
+  document.getElementById('cards-grid').innerHTML = cards.map(c => `
+    <div class="mini-card" onclick="previewCard(${CARDS.indexOf(c)})">
+      <div class="mini-card-cat">${c.cat}</div>
+      <div class="mini-card-q">${c.q}</div>
+      <div class="mini-card-preview">${c.a.replace(/\n/g,' ').substring(0,80)}...</div>
+    </div>`).join('');
+}
+window.renderAllCards = renderAllCards;
+
+function renderFilters() {
+  const cats = [...new Set(CARDS.map(c=>c.cat))];
+  document.getElementById('filter-row').innerHTML =
+    `<button class="filter-btn active" onclick="filterCards(null,this)">全部 (${CARDS.length})</button>` +
+    cats.map(cat=>`<button class="filter-btn" onclick="filterCards('${cat}',this)">${cat} (${CARDS.filter(c=>c.cat===cat).length})</button>`).join('');
+}
+
+function filterCards(cat, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAllCards(cat);
+}
+window.filterCards = filterCards;
+
+function previewCard(idx) {
+  studyQueue = [CARDS[idx]]; studyIndex = 0; sessionDone = 0; isFlipped = false;
+  document.getElementById('study-cat-badge').textContent = '🔍 ' + CARDS[idx].cat;
+  showView('study'); renderStudyCard();
+}
+window.previewCard = previewCard;
+
+// ── VIEW MANAGEMENT ─────────────────────
+function showView(name) {
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const map = {dashboard:0, study:1, allcards:2};
+  if (map[name]!==undefined) document.querySelectorAll('.nav-item')[map[name]].classList.add('active');
+  if (name==='allcards') { renderFilters(); renderAllCards(null); }
+}
+window.showView = showView;
+
+// ── MOBILE SIDEBAR ──────────────────────
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('overlay').classList.toggle('show');
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('overlay').classList.remove('show');
+}
+window.toggleSidebar = toggleSidebar;
+window.closeSidebar = closeSidebar;
+
+// ── NOTIFICATION ────────────────────────
+function showNotif(icon, text) {
+  const el = document.getElementById('notif');
+  document.getElementById('notif-icon').textContent = icon;
+  document.getElementById('notif-text').textContent = text;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 3000);
+}
+window.showNotif = showNotif;
+
+// ── DAILY REMINDER ──────────────────────
+function checkDailyReminder() {
+  const today = new Date().toISOString().split('T')[0];
+  if (!window.state.checkins.includes(today) && new Date().getHours() >= 20) {
+    setTimeout(()=>showNotif('⏰','今天还没打卡哦！记得复习再睡觉 💪'), 2000);
+  }
+}
+
+// ── INIT (called after Firebase loads) ──
+window.initApp = function() {
+  renderSchedule();
+  renderCheckinGrid();
+  updateDashboardStats();
+  checkDailyReminder();
+};
+</script>
+</body>
+</html>
